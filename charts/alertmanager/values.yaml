@@ -74,15 +74,9 @@ readinessProbe:
 
 # Additional volumes on the output Deployment definition.
 volumes: []
-#  - name: alertmanager-config
-#    configMap:
-#      name: alertmanager-config
 
 # Additional volumeMounts on the output Deployment definition.
 volumeMounts: []
-#  - name: alertmanager-config
-#    mountPath: /etc/alertmanager.tpl
-#    readOnly: true
 
 nodeSelector: {}
 
@@ -92,3 +86,21 @@ env: []
 #      secretKeyRef:
 #        name: api-keys
 #        key: SLACK_WEB_HOOK_URL
+
+config:
+  # Use a ConfigMap created outside this chart. When set, `files` is ignored.
+  existingConfigMap: ""
+  # Files placed in /etc/alertmanager.tpl. *.tpl files are rendered with envsubst
+  # by the entrypoint (alertmanager.yml.tpl -> alertmanager.yml); other files are copied as-is.
+  files: {}
+  #  alertmanager.yml.tpl: |
+  #    route:
+  #      receiver: slack
+  #    receivers:
+  #      - name: slack
+  #        slack_configs:
+  #          - api_url: ${SLACK_WEBHOOK_URL}
+  #            channel: '#alerts'
+  #            text: '{{ template "slack.text" . }}'
+  #  slack.tmpl: |
+  #    {{ define "slack.text" }}...{{ end }}

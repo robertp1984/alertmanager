@@ -50,3 +50,11 @@ Selector labels
 app.kubernetes.io/name: {{ include "alertmanager.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{- define "alertmanager.configMapName" -}}
+  {{- .Values.config.existingConfigMap | default (printf "%s-config" (include "alertmanager.fullname" .)) }}
+{{- end }}
+
+{{- define "alertmanager.configEnabled" -}}
+{{- if or .Values.config.files .Values.config.existingConfigMap .Values.volumes }}true {{- end }}
+{{- end -}}
