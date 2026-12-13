@@ -49,27 +49,27 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- if include "alertmanager.configEnabled" . }}
+          {{- if or .Values.volumeMounts (include "alertmanager.configEnabled" .) }}
           volumeMounts:
-          {{- if or .Values.config.files .Values.config.existingConfigMap }}
+            {{- if include "alertmanager.configEnabled" . }}
             - name: config-templates
               mountPath: /etc/alertmanager.tpl
               readOnly: true
-          {{- end }}
-          {{- with .Values.volumeMounts }}
+            {{- end }}
+            {{- with .Values.volumeMounts }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
-          {{- end }}
-      {{- if include "alertmanager.configEnabled" . }}
+      {{- if or .Values.volumes (include "alertmanager.configEnabled" .) }}
       volumes:
-      {{- if or .Values.config.files .Values.config.existingConfigMap }}
+        {{- if include "alertmanager.configEnabled" . }}
         - name: config-templates
           configMap:
             name: {{ include "alertmanager.configMapName" . }}
-      {{- end }}
-      {{- with .Values.volumes }}
+        {{- end }}
+        {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}
-      {{- end }}
+        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

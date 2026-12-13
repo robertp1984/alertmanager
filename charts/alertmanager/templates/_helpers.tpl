@@ -56,5 +56,5 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{- define "alertmanager.configEnabled" -}}
-{{- if or .Values.config.files .Values.config.existingConfigMap .Values.volumes }}true {{- end }}
+{{- if or .Values.config.files .Values.config.existingConfigMap }}true {{- end }}
 {{- end -}}
