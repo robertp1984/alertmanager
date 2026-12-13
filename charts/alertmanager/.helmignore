@@ -21,3 +21,6 @@
 .idea/
 *.tmproj
 .vscode/
+
+# Local values for testing purposes
+values-local.yaml
