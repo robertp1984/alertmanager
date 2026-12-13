@@ -68,3 +68,68 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
+  helm:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+
+    env:
+      CHART_NAME: alertmanager
+      CHART_DIR: charts/alertmanager
+      REGISTRY_HOST: ghcr.io
+      REGISTRY: oci://ghcr.io/${{ github.repository_owner }}/charts
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Read chart version and app version
+        id: meta
+        run: |
+          CHART_VERSION=$(yq '.version' "${CHART_DIR}/Chart.yaml")
+          APP_VERSION=$(awk -F= '/^ARG VERSION=/ {print $2;exit}' ./alertmanager/Dockerfile)
+          test -n "${CHART_VERSION}"
+          test -n "${APP_VERSION}"
+          echo "chart=${CHART_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "app=${APP_VERSION}" >> "${GITHUB_OUTPUT}"
+
+      - name: Lint chart
+        run: helm lint "${CHART_DIR}"
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login "${REGISTRY_HOST}" -u "${{ github.actor }}" --password-stdin
+
+      - name: Check if chart version is already published
+        id: exists
+        run: |
+          if helm show chart "${REGISTRY}/${CHART_NAME}" --version "${{ steps.meta.outputs.chart }}" >/dev/null 2>&1; then
+            echo "Chart ${CHART_NAME}:${{ steps.meta.outputs.chart }} already published, skipping."
+            echo "skip=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Package and push chart
+        id: push
+        if: steps.exists.outputs.skip != 'true'
+        run: |
+          helm package "${CHART_DIR}" -d dist --app-version "${{ steps.meta.outputs.app }}"
+          helm push "dist/${CHART_NAME}-${{ steps.meta.outputs.chart }}.tgz" "${REGISTRY}" 2>&1 | tee push.log
+          DIGEST=$(awk '/^Digest:/ {print $2}' push.log)
+          test -n "${DIGEST}"
+          echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
+
+      - name: Generate chart attestation
+        if: steps.exists.outputs.skip != 'true'
+        uses: actions/attest@v4.1.0
+        with:
+          subject-name: ${{ env.REGISTRY_HOST }}/${{ github.repository_owner }}/charts/${{ env.CHART_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+

@@ -1,0 +1,55 @@
+{{- $fullname := include "alertmanager.fullname" . -}}
+Alertmanager {{ .Values.image.tag | default .Chart.AppVersion }} has been deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+1. Access the Alertmanager UI:
+{{- if .Values.ingress.enabled }}
+{{- range $host := .Values.ingress.hosts }}
+{{- range .paths }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+{{- end }}
+{{- end }}
+{{- else if eq .Values.service.type "NodePort" }}
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ $fullname }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+{{- else if eq .Values.service.type "LoadBalancer" }}
+  It may take a few minutes for the LoadBalancer IP to be available. Watch it with:
+    kubectl get --namespace {{ .Release.Namespace }} svc -w {{ $fullname }}
+  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ $fullname }} --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
+  echo http://$SERVICE_IP:{{ .Values.service.port }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ $fullname }} {{ .Values.service.port }}:{{ .Values.service.port }}
+  then open http://127.0.0.1:{{ .Values.service.port }}
+{{- end }}
+
+2. Configuration:
+{{- if .Values.config.existingConfigMap }}
+  Templates are read from the existing ConfigMap "{{ .Values.config.existingConfigMap }}",
+  mounted at /etc/alertmanager.tpl.
+{{- else if .Values.config.files }}
+  Templates are read from the ConfigMap "{{ include "alertmanager.configMapName" . }}",
+  mounted at /etc/alertmanager.tpl. Files: {{ keys .Values.config.files | sortAlpha | join ", " }}
+{{- else }}
+  No configuration was provided (config.files / config.existingConfigMap are empty).
+  Alertmanager runs with the sample config shipped in the image, which is only good
+  for a smoke test.
+{{- end }}
+  Check the rendered configuration with:
+    kubectl --namespace {{ .Release.Namespace }} logs deploy/{{ $fullname }} | grep -E 'Rendered|Copied|secret'
+    kubectl --namespace {{ .Release.Namespace }} exec deploy/{{ $fullname }} -- amtool config show --alertmanager.url=http://localhost:{{ .Values.service.containerPort }}
+
+  The configuration is rendered only at container start. After changing it run:
+    kubectl --namespace {{ .Release.Namespace }} rollout restart deployment/{{ $fullname }}
+{{- if and .Values.config.files .Values.config.existingConfigMap }}
+
+WARNING: both config.files and config.existingConfigMap are set.
+         config.files is ignored; the ConfigMap "{{ .Values.config.existingConfigMap }}" is used.
+{{- end }}
+{{- if gt (int .Values.replicaCount) 1 }}
+
+WARNING: replicaCount is {{ .Values.replicaCount }}, but no Alertmanager cluster peers are configured.
+         Every replica sends every notification. Use replicaCount: 1.
+{{- end }}
+
+Note: no persistent storage is configured; silences and the notification log are lost
+when the pod restarts.

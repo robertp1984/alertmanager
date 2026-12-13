@@ -1,0 +1,13 @@
+{{- if and .Values.config.files (not .Values.config.existingConfigMap) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "alertmanager.fullname" . }}-config
+  labels:
+    {{- include "alertmanager.labels" . | nindent 4 }}
+data:
+  {{- range $name, $content := .Values.config.files }}
+  {{ $name }}: |-
+      {{- $content | nindent 4 }}
+    {{- end }}
+{{- end }}
